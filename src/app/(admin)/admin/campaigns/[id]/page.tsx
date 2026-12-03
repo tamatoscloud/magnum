@@ -5,6 +5,7 @@ import { can } from "@/lib/auth/permissions";
 import { getCurrentUser } from "@/lib/http";
 import { campaignCsvPreview, getCampaignDetail } from "@/server/services/campaign-service";
 import { AppError } from "@/lib/errors";
+import { findRootCampaign, rootPublicUrl } from "@/server/services/root-campaign";
 
 export default async function CampaignDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
@@ -21,6 +22,9 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
   const preview = await campaignCsvPreview(campaign.id);
   const mapping = preview.suggestedMapping as Record<string, string>;
   const headers = preview.headers;
+  const rootCampaign = await findRootCampaign();
+  const mainUrl = rootPublicUrl();
+  const servedAtRoot = rootCampaign?.id === campaign.id;
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -30,6 +34,22 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
         </div>
         <Badge value={campaign.status} />
       </div>
+      {servedAtRoot ? (
+        <section className="lux-card rounded-2xl border border-line bg-card p-5 text-sm">
+          <p className="font-medium">Shown at the main address</p>
+          <p className="mt-1 break-all font-serif text-lg">{mainUrl}</p>
+          <p className="mt-1 text-ink-soft">
+            Shareholders can use this address (and QR codes printed with it). It always shows the most recently activated live campaign, so regenerating the shared URL below does not affect it.
+          </p>
+        </section>
+      ) : campaign.status === "ACTIVE" ? (
+        <section className="lux-card rounded-2xl border border-line bg-card p-5 text-sm">
+          <p className="font-medium">Not shown at the main address</p>
+          <p className="mt-1 text-ink-soft">
+            {mainUrl} currently shows {rootCampaign ? `“${rootCampaign.name}”` : "no campaign"}. The main address follows the most recently activated live campaign.
+          </p>
+        </section>
+      ) : null}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Roster" value={campaign._count.members} />
         <Stat label="Valid rows" value={campaign.validRecords} />
